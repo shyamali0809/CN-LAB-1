@@ -1,0 +1,44 @@
+// UDP Client - Roll 25576
+
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+
+int main() {
+    int s;
+    char b[1024], r[1024];
+    struct sockaddr_in server;
+    socklen_t l = sizeof(server);
+
+    s = socket(AF_INET, SOCK_DGRAM, 0);
+    memset(&server, 0, sizeof(server));
+    server.sin_family = AF_INET;
+    server.sin_port = htons(30576);
+    inet_pton(AF_INET, "127.0.0.1", &server.sin_addr);
+
+    while (1) {
+        printf("Enter command: ");
+        if (!fgets(b, sizeof(b), stdin))
+            strcpy(b, "EXIT");
+        b[strcspn(b, "\n")] = '\0';
+
+        char msg[1100];
+        snprintf(msg, sizeof(msg), "25576#%s", b);
+
+        sendto(s, msg, strlen(msg), 0,
+               (struct sockaddr *)&server, l);
+
+        int n = recvfrom(s, r, 1023, 0,
+                         (struct sockaddr *)&server, &l);
+        if (n < 0) break;
+        r[n] = '\0';
+        printf("Server: %s\n", r);
+
+        if (!strcmp(b, "EXIT")) break;
+    }
+
+    close(s);
+    return 0;
+}

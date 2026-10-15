@@ -1,0 +1,75 @@
+// Roll: 25576 Service Type: A d = 0
+
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+
+int main() {
+    int s;
+    char b[1024], r[1024];
+    struct sockaddr_in server, client;
+    socklen_t l = sizeof(client);
+
+    s = socket(AF_INET, SOCK_DGRAM, 0);
+    memset(&server, 0, sizeof(server));
+    server.sin_family = AF_INET;
+    server.sin_port = htons(30576);
+    server.sin_addr.s_addr = INADDR_ANY;
+
+    bind(s, (struct sockaddr *)&server, sizeof(server));
+    printf("Server running on port 30576\n");
+
+    while (1) {
+        int n = recvfrom(s, b, 1023, 0,
+                         (struct sockaddr *)&client, &l);
+        b[n] = '\0';
+
+        char *p = strchr(b, '#');
+        if (!p) strcpy(r, "ERROR: Unauthorized client");
+        else {
+            *p++ = '\0';
+
+            if (strcmp(b, "25576") != 0)
+                strcpy(r, "ERROR: Unauthorized client");
+            else if (!strcmp(p, "EXIT")) {
+                strcpy(r, "Server shutting down");
+                sendto(s, r, strlen(r), 0,
+                       (struct sockaddr *)&client, l);
+                break;
+            } else {
+                char *t = strchr(p, '|');
+                if (!t) strcpy(r, "ERROR: Invalid command");
+                else {
+                    *t++ = '\0';
+
+                    if (!strcmp(p, "UP")) {
+                        for (int i = 0; t[i]; i++)
+                            t[i] = toupper((unsigned char)t[i]);
+                        strcpy(r, t);
+                    } else if (!strcmp(p, "LOW")) {
+                        for (int i = 0; t[i]; i++)
+                            t[i] = tolower((unsigned char)t[i]);
+                        strcpy(r, t);
+                    } else if (!strcmp(p, "REV")) {
+                        int a = 0, z = strlen(t) - 1;
+                        while (a < z) {
+                            char c = t[a];
+                            t[a++] = t[z];
+                            t[z--] = c;
+                        }
+                        strcpy(r, t);
+                    } else strcpy(r, "ERROR: Invalid command");
+                }
+            }
+        }
+
+        printf("Response: %s\n", r);
+        sendto(s, r, strlen(r), 0,
+               (struct sockaddr *)&client, l);
+    }
+
+    close(s);
+    return 0;
+}
